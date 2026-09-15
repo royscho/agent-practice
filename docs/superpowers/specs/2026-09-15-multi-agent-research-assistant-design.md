@@ -24,9 +24,10 @@ main.py
            append tool_result(s), continue loop
          return final text block
        worker.research(topic) -> str
-         single client.messages.create(model=WORKER_MODEL, tools=[web_search])
+         client.messages.create(model=WORKER_MODEL, tools=[web_search])
          handles its own tool loop (web_search is server-side, may span
-         multiple turns) until end_turn, returns final text
+         multiple turns) — resumes on pause_turn, up to 3 calls total,
+         returns final text
 ```
 
 ## Components
