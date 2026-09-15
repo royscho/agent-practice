@@ -30,7 +30,7 @@ def test_research_calls_correct_model_and_tool():
 
     _, kwargs = client.messages.create.call_args
     assert kwargs["model"] == config.WORKER_MODEL
-    assert kwargs["tools"] == [{"type": "web_search_20260209", "name": "web_search"}]
+    assert kwargs["tools"] == [{"type": "web_search_20250305", "name": "web_search"}]
     assert "some topic" in kwargs["messages"][0]["content"]
 
 
@@ -49,3 +49,27 @@ def test_research_joins_multiple_text_blocks():
     result = worker.research(client, "topic")
 
     assert result == "Part one. Part two."
+
+
+def test_research_resumes_after_pause_turn():
+    pause_response = SimpleNamespace(
+        content=[SimpleNamespace(type="text", text="partial...")],
+        stop_reason="pause_turn",
+    )
+    final_response = SimpleNamespace(
+        content=[SimpleNamespace(type="text", text="Final summary.")],
+        stop_reason="end_turn",
+    )
+    client = Mock()
+    client.messages.create.side_effect = [pause_response, final_response]
+
+    result = worker.research(client, "some topic")
+
+    assert result == "Final summary."
+    assert client.messages.create.call_count == 2
+
+    second_call_kwargs = client.messages.create.call_args_list[1].kwargs
+    assert second_call_kwargs["messages"][-1] == {
+        "role": "assistant",
+        "content": pause_response.content,
+    }

@@ -35,10 +35,14 @@ main.py
   `WORKER_MODEL = "claude-haiku-4-5"`), and `get_client()` that reads
   `ANTHROPIC_API_KEY` and raises a clear `RuntimeError` with setup
   instructions if unset (no stack trace).
-- `worker.py` — `research(client, topic: str) -> str`. One Claude call
-  with the server-side `web_search_20260209` tool. Server tool runs
-  entirely on Anthropic's side; the function just extracts the final
-  text block from the response.
+- `worker.py` — `research(client, topic: str) -> str`. Claude call with
+  the server-side `web_search_20250305` tool (the basic variant —
+  `web_search_20260209`'s dynamic filtering isn't supported on
+  `claude-haiku-4-5`). Server tool runs entirely on Anthropic's side; if
+  a response comes back with `stop_reason == "pause_turn"` (the search
+  tool hit its own internal iteration limit), the function appends the
+  assistant turn and resumes, up to 3 turns total, then extracts the
+  final text block from the response.
 - `orchestrator.py` — `run(client, question: str) -> str`. Manual
   agentic loop:
   - system prompt instructs Claude to decompose the question into

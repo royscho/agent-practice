@@ -19,15 +19,17 @@ SYSTEM_PROMPT = (
     "single clear answer."
 )
 
+MAX_TURNS = 10
 
-def run(client, question: str) -> str:
+
+def run(client, question: str, max_turns: int = MAX_TURNS) -> str:
     """Run the orchestrator agentic loop until Claude returns a final answer."""
     messages = [{"role": "user", "content": question}]
 
-    while True:
+    for _ in range(max_turns):
         response = client.messages.create(
             model=config.ORCHESTRATOR_MODEL,
-            max_tokens=4096,
+            max_tokens=16000,
             system=SYSTEM_PROMPT,
             tools=[RESEARCH_TOOL],
             messages=messages,
@@ -35,7 +37,8 @@ def run(client, question: str) -> str:
 
         if response.stop_reason != "tool_use":
             return next(
-                block.text for block in response.content if block.type == "text"
+                (b.text for b in response.content if b.type == "text"),
+                f"(no text in final response; stop_reason={response.stop_reason})",
             )
 
         messages.append({"role": "assistant", "content": response.content})
@@ -44,7 +47,7 @@ def run(client, question: str) -> str:
         for block in response.content:
             if block.type != "tool_use":
                 continue
-            summary = worker.research(client, block.input["topic"])
+            summary = worker.research(client, block.input["topic"]) or "(no results returned)"
             tool_results.append({
                 "type": "tool_result",
                 "tool_use_id": block.id,
@@ -52,3 +55,5 @@ def run(client, question: str) -> str:
             })
 
         messages.append({"role": "user", "content": tool_results})
+
+    raise RuntimeError(f"Orchestrator did not finish within {max_turns} turns")
